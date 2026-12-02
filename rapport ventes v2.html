@@ -282,7 +282,7 @@ $('#copier').onclick=async()=>{
 
 $('#whatsapp').onclick=async()=>{
   try{await navigator.clipboard.writeText($('#rapport').value);}catch(e){}
-const w=window.open('https://wa.me/?text='+encodeURIComponent($('#rapport').value),'_blank');
+const w=window.open('https://wa.me/18117063344?text='+encodeURIComponent($('#rapport').value),'_blank');
   const b=$('#whatsapp');b.textContent=w?'WhatsApp ouvert':'Rapport copié : colle-le dans WhatsApp';
   setTimeout(()=>b.textContent='Envoyer sur WhatsApp',3000);
 };
