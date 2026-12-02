@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rapport de ventes du jour</title>
+<style>
+:root{--bg:#f5f6f8;--card:#ffffff;--text:#1d1f24;--muted:#6b7280;--accent:#1f6feb;--border:#dfe3ea;--ok:#15803d;--danger:#b91c1c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#181b22;--text:#e8eaf0;--muted:#9aa3b2;--accent:#5b9dff;--border:#2a2f3a;--ok:#4ade80;--danger:#f87171;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#181b22;--text:#e8eaf0;--muted:#9aa3b2;--accent:#5b9dff;--border:#2a2f3a;--ok:#4ade80;--danger:#f87171;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top,0px) 12px env(safe-area-inset-bottom,0px)}
+.wrap{max-width:720px;margin:0 auto;padding:12px 0 40px}
+h1{font-size:20px;margin:8px 0 12px}
+h2{font-size:16px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px}
+input,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;width:100%;min-width:0}
+.l4{display:grid;grid-template-columns:1fr 64px 1fr 1fr;gap:6px;align-items:center;margin-top:6px}
+.l4 input{font-size:14px;padding:7px 6px}
+.l4 .norm{text-align:right;color:var(--muted);font-size:14px;padding-right:4px}
+.l3{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;margin-top:6px}
+.entete{font-size:12px;color:var(--muted);margin:0 0 4px}
+.head{display:flex;gap:8px;align-items:center}
+.head .nom{font-weight:600;flex:1}
+.lbl{font-size:14px}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;background:var(--accent);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--danger);border:1px solid var(--border);padding:8px 10px}
+button.sec{background:var(--card);color:var(--accent);border:1px solid var(--accent)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.tot{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted);margin-top:10px;border-top:1px solid var(--border);padding-top:8px}
+.tot b{color:var(--text)}
+#resume div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+#resume div:last-child{border-bottom:0}
+#resume .big{font-weight:700;font-size:17px;color:var(--ok)}
+textarea{min-height:280px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.muted{color:var(--muted)}
+.field-date{max-width:180px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rapport de ventes du jour</h1>
+
+  <div class="card">
+    <div class="l3">
+      <span class="lbl">Date</span>
+      <input type="date" id="date" class="field-date">
+    </div>
+  </div>
+
+  <div class="card" id="reglages">
+    <b>Réglages</b>
+    <div class="l3"><span class="lbl">Préservatif simple (GNF)</span><input type="number" inputmode="numeric" min="0" data-prix="prev"></div>
+    <div class="l3"><span class="lbl">Préservatif + lubrifiant (GNF)</span><input type="number" inputmode="numeric" min="0" data-prix="prevl"></div>
+    <div class="l3"><span class="lbl">Inhaleur (GNF)</span><input type="number" inputmode="numeric" min="0" data-prix="inh"></div>
+    <div class="l3"><span class="lbl">Commission par vente (GNF)</span><input type="number" inputmode="numeric" min="0" id="com"></div>
+    <div class="l3"><span class="lbl">Enveloppe (GNF)</span><input type="number" inputmode="numeric" min="0" id="env"></div>
+  </div>
+
+  <h2>Livreurs</h2>
+  <div class="l4 entete"><span></span><span>Qté</span><span style="text-align:right">CA normal</span><span>CA réel</span></div>
+  <div id="liste"></div>
+
+  <div class="actions">
+    <button class="sec" id="ajout">+ Ajouter un livreur</button>
+    <button class="ghost" id="nouveau">Vider les ventes</button>
+  </div>
+
+  <h2>Stock restant</h2>
+  <div class="card" id="stock">
+    <div class="l3"><span class="lbl">Stock préservatif (préservatif + lubrifiant)</span><input type="number" inputmode="numeric" min="0" data-stock="prev" placeholder="0"></div>
+    
+    <div class="l3"><span class="lbl">Inhaleur</span><input type="number" inputmode="numeric" min="0" data-stock="inh" placeholder="0"></div>
+  </div>
+
+  <h2>Résumé</h2>
+  <div class="card" id="resume"></div>
+
+  <h2>Rapport</h2>
+  <textarea id="rapport" readonly></textarea>
+  <div class="actions">
+    <button id="copier">Copier le rapport</button>
+    <button class="sec" id="whatsapp">Envoyer sur WhatsApp</button>
+  </div>
+</div>
+
+<script>
+const PRODUITS=[
+  {id:'prev',label:'Préservatif simple',prix:135000},
+  {id:'prevl',label:'Préservatif + lubrifiant',prix:155000},
+  {id:'inh',label:'Inhaleur',prix:170000}
+];
+const CONF={commission:2500,enveloppe:15000};
+const CLE_LIVREURS='livreurs_rapport';
+const NOMS_DEFAUT=['Kourouma','Diallo','Amadou','Alphaoumar','Idrissa','Hassane'];
+let vendeurs=[],uid=0;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nb=n=>Math.round(n).toLocaleString('fr-FR').replace(/[\s\u202f\u00a0]/g,' ');
+const gnf=n=>nb(n)+' GNF';
+const fmtDate=iso=>iso?iso.split('-').reverse().join('/'):'';
+
+function vide(nom=''){
+  return {id:++uid,nom,transport:0,encaisse:null,lignes:Object.fromEntries(PRODUITS.map(p=>[p.id,{qte:0,reel:null}]))};
+}
+// CA normal : qté × prix catalogue (non modifiable)
+function caNormal(v,p){return v.lignes[p.id].qte*p.prix;}
+// CA réel : montant réellement vendu saisi par la livreuse ; par défaut = CA normal
+function caReel(v,p){const l=v.lignes[p.id];return l.reel!==null?l.reel:caNormal(v,p);}
+function sousNormal(v){return PRODUITS.reduce((s,p)=>s+caNormal(v,p),0);}
+function sousReel(v){return PRODUITS.reduce((s,p)=>s+caReel(v,p),0);}
+// Encaissé : saisi en fin de bloc ; par défaut = CA réel
+function encaisseV(v){return v.encaisse!==null?v.encaisse:sousReel(v);}
+
+function sauverTout(){try{localStorage.setItem('rapport_jour',JSON.stringify({jour:$('#date').value,vendeurs,stock:STOCK,conf:CONF,prix:PRODUITS.map(p=>p.prix)}));}catch(e){}}
+function sauverNoms(){try{localStorage.setItem(CLE_LIVREURS,JSON.stringify(vendeurs.map(v=>v.nom)));}catch(e){}}
+function chargerLivreurs(){
+  let noms=NOMS_DEFAUT;
+  try{const s=JSON.parse(localStorage.getItem(CLE_LIVREURS));if(Array.isArray(s))noms=s;}catch(e){}
+  vendeurs=noms.map(n=>vide(n));
+  try{
+    const j=JSON.parse(localStorage.getItem('rapport_jour'));
+    if(j&&j.jour===$('#date').value&&Array.isArray(j.vendeurs)){
+      vendeurs=j.vendeurs;
+      uid=Math.max(0,...vendeurs.map(v=>v.id));
+      if(j.stock)Object.assign(STOCK,j.stock);
+      if(j.conf)Object.assign(CONF,j.conf);
+      if(j.prix)PRODUITS.forEach((p,i)=>{if(j.prix[i])p.prix=j.prix[i];});
+      document.querySelectorAll('[data-stock]').forEach(i=>{const s=STOCK[i.dataset.stock];i.value=(s===null||s===undefined)?'':s;});
+    }
+  }catch(e){}
+}
+
+function renderVendeurs(){
+  $('#liste').innerHTML=vendeurs.map(v=>`
+  <div class="card" data-id="${v.id}">
+    <div class="head">
+      <input class="nom" placeholder="Nom du livreur" value="${esc(v.nom)}">
+      <button class="ghost del" title="Supprimer ce livreur">Supprimer</button>
+    </div>
+    ${PRODUITS.map(p=>`
+    <div class="l4">
+      <span class="lbl">${p.label}</span>
+      <input type="number" inputmode="numeric" min="0" class="qte" data-p="${p.id}" value="${v.lignes[p.id].qte||''}" placeholder="0">
+      <span class="norm"></span>
+      <input type="number" inputmode="numeric" min="0" class="reel" data-p="${p.id}" placeholder="0">
+    </div>`).join('')}
+    <div class="l4">
+      <span class="lbl">Transport</span><span></span><span></span>
+      <input type="number" inputmode="numeric" min="0" class="transport" value="${v.transport||''}" placeholder="0">
+    </div>
+    <div class="tot">
+      <span>CA normal : <b class="tn"></b></span>
+      <span>CA réel : <b class="tr"></b></span>
+    </div>
+    <div class="l4">
+      <span class="lbl">Encaissé</span><span></span><span></span>
+      <input type="number" inputmode="numeric" min="0" class="encaisse" placeholder="0">
+    </div>
+  </div>`).join('')||'<p class="muted">Aucun livreur. Clique sur « Ajouter un livreur ».</p>';
+  recalc();
+}
+
+$('#liste').addEventListener('input',e=>{
+  const card=e.target.closest('.card[data-id]');if(!card)return;
+  const v=vendeurs.find(x=>x.id==card.dataset.id);if(!v)return;
+  const t=e.target;
+  if(t.classList.contains('nom')) v.nom=t.value;
+  else if(t.classList.contains('qte')) v.lignes[t.dataset.p].qte=Math.max(0,Number(t.value)||0);
+  else if(t.classList.contains('reel')) v.lignes[t.dataset.p].reel=t.value.trim()===''?null:Math.max(0,Number(t.value)||0);
+  else if(t.classList.contains('transport')) v.transport=Math.max(0,Number(t.value)||0);
+  else if(t.classList.contains('encaisse')) v.encaisse=t.value.trim()===''?null:Math.max(0,Number(t.value)||0);
+  recalc();
+});
+
+$('#liste').addEventListener('click',e=>{
+  const btn=e.target.closest('.del');if(!btn)return;
+  const card=btn.closest('.card[data-id]');
+  vendeurs=vendeurs.filter(x=>x.id!=card.dataset.id);
+  renderVendeurs();
+});
+
+$('#reglages').addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.prix){const p=PRODUITS.find(x=>x.id===t.dataset.prix);p.prix=Number(t.value)||0;}
+  if(t.id==='com')CONF.commission=Number(t.value)||0;
+  if(t.id==='env')CONF.enveloppe=Number(t.value)||0;
+  recalc();
+});
+
+const STOCK={prev:null,prevl:null,inh:null};
+$('#stock').addEventListener('input',e=>{const k=e.target.dataset.stock;if(!k)return;STOCK[k]=e.target.value.trim()===''?null:Math.max(0,Number(e.target.value)||0);recalc();});
+
+function recalc(){
+  sauverNoms();
+  sauverTout();
+  let caN=0,caR=0,enc=0,nbv=0,transport=0;
+  vendeurs.forEach(v=>{
+    caN+=sousNormal(v);
+    caR+=sousReel(v);
+    enc+=encaisseV(v);
+    transport+=v.transport;
+    PRODUITS.forEach(p=>nbv+=v.lignes[p.id].qte);
+  });
+  const commission=nbv*CONF.commission;
+  const reste=enc-transport-commission-CONF.enveloppe;
+
+  // Mise à jour des cartes (sans écraser le champ en cours de saisie)
+  document.querySelectorAll('.card[data-id]').forEach(card=>{
+    const v=vendeurs.find(x=>x.id==card.dataset.id);if(!v)return;
+    card.querySelectorAll('.l4 .reel').forEach(el=>{
+      const p=PRODUITS.find(x=>x.id===el.dataset.p);
+      el.closest('.l4').querySelector('.norm').textContent=nb(caNormal(v,p));
+      if(document.activeElement!==el)el.value=caReel(v,p)||'';
+    });
+    card.querySelector('.tn').textContent=gnf(sousNormal(v));
+    card.querySelector('.tr').textContent=gnf(sousReel(v));
+    const en=card.querySelector('.encaisse');
+    if(en&&document.activeElement!==en)en.value=encaisseV(v)||'';
+  });
+
+  // Réglages (sans écraser la saisie en cours)
+  PRODUITS.forEach(p=>{const el=document.querySelector(`[data-prix="${p.id}"]`);if(el&&document.activeElement!==el)el.value=p.prix;});
+  if(document.activeElement!==$('#com'))$('#com').value=CONF.commission;
+  if(document.activeElement!==$('#env'))$('#env').value=CONF.enveloppe;
+
+  $('#resume').innerHTML=`
+    <div><span>Chiffre d'affaires normal</span><b>${gnf(caN)}</b></div>
+    <div><span>Chiffre d'affaires réel</span><b>${gnf(caR)}</b></div>
+    <div><span>Réductions accordées</span><b>${gnf(caN-caR)}</b></div>
+    <div><span>Total encaissé</span><b>${gnf(enc)}</b></div>
+    <div><span>Transport</span><b>${gnf(transport)}</b></div>
+    <div><span>Commission (${nbv} × ${nb(CONF.commission)})</span><b>${gnf(commission)}</b></div>
+    <div><span>Enveloppe</span><b>${gnf(CONF.enveloppe)}</b></div>
+        <div><span>Stock préservatif (préservatif + lubrifiant)</span><b>${STOCK.prev===null?'—':STOCK.prev+' pcs'}</b></div>
+    <div><span>Stock inhaleur</span><b>${STOCK.inh===null?'—':STOCK.inh+' pcs'}</b></div>
+    <div class="big"><span>Reste à remettre</span><span>${gnf(reste)}</span></div>`;
+
+  // Rapport texte
+  let txt=`VENTES DU JOUR ${fmtDate($('#date').value)}\n`;
+  vendeurs.forEach(v=>{
+    txt+=`\n${v.nom||'(sans nom)'}\n`;
+    PRODUITS.forEach(p=>{
+      const q=v.lignes[p.id].qte;
+      if(q>0){
+        const n=caNormal(v,p),r=caReel(v,p);
+        txt+=`${q} ${p.label} = ${gnf(r)}`+(r!==n?` (CA normal ${gnf(n)})`:'')+'\n';
+      }
+    });
+    if(v.transport)txt+=`Transport = ${gnf(v.transport)}\n`;
+    txt+=`Encaissé = ${gnf(encaisseV(v))}\n`;
+  });
+  txt+='\n';
+  PRODUITS.forEach(p=>{
+    const q=vendeurs.reduce((s,v)=>s+v.lignes[p.id].qte,0);
+    const r=vendeurs.reduce((s,v)=>s+caReel(v,p),0);
+    if(q>0)txt+=`${q} ${p.label} = ${gnf(r)}\n`;
+  });
+  txt+='\nSTOCK RESTANT\n';
+  const sortisP=vendeurs.reduce((s,v)=>s+v.lignes.prev.qte+v.lignes.prevl.qte,0);
+  txt+=`Préservatif (préservatif + lubrifiant) : ${STOCK.prev===null?'non renseigné':STOCK.prev+' pièces'} (sortis aujourd'hui : ${sortisP})\n`;
+  const sortisI=vendeurs.reduce((s,v)=>s+v.lignes.inh.qte,0);
+  txt+=`Inhaleurs : ${STOCK.inh===null?'non renseigné':STOCK.inh+' pièces'} (sortis aujourd'hui : ${sortisI})\n`;
+  txt+=`\nTOTAL CA NORMAL = ${gnf(caN)}\nTOTAL CA RÉEL = ${gnf(caR)}\nTOTAL ENCAISSÉ = ${gnf(enc)}\nTransport = ${gnf(transport)}\nCommission = ${gnf(commission)}\nEnveloppe = ${gnf(CONF.enveloppe)}\nReste à remettre = ${gnf(reste)}`;
+  $('#rapport').value=txt;
+}
+
+$('#ajout').onclick=()=>{
+  const v=vide();vendeurs.push(v);renderVendeurs();
+  const champ=document.querySelector(`.card[data-id="${v.id}"] .nom`);if(champ)champ.focus();
+};
+$('#nouveau').onclick=()=>{vendeurs=vendeurs.map(v=>vide(v.nom));STOCK.prev=STOCK.prevl=STOCK.inh=null;document.querySelectorAll('[data-stock]').forEach(i=>i.value='');renderVendeurs();};
+
+$('#copier').onclick=async()=>{
+  const t=$('#rapport');
+  try{await navigator.clipboard.writeText(t.value);}
+  catch(e){t.removeAttribute('readonly');t.select();document.execCommand('copy');t.setAttribute('readonly','');}
+  $('#copier').textContent='Copié ✓';
+  setTimeout(()=>$('#copier').textContent='Copier le rapport',1500);
+};
+
+$('#whatsapp').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('#rapport').value);}catch(e){}
+const w=window.open('https://wa.me/?text='+encodeURIComponent($('#rapport').value),'_blank');
+  const b=$('#whatsapp');b.textContent=w?'WhatsApp ouvert':'Rapport copié : colle-le dans WhatsApp';
+  setTimeout(()=>b.textContent='Envoyer sur WhatsApp',3000);
+};
+
+$('#date').addEventListener('change',recalc);
+
+// Init : noms mémorisés, chiffres vides
+$('#date').value=new Date().toISOString().slice(0,10);
+chargerLivreurs();
+renderVendeurs();
+</script>
+</body>
+</html>
